@@ -32,7 +32,7 @@ define gui.about = _p("""
 
 感谢 Ren'Py 引擎提供技术支持。感谢所有支持本项目的人。
 
-检查更新：{a=https://i.mcenahle.page/game/}https://i.mcenahle.page/game/{/a}，或者 {a=https://releases.game.mcenahle.dev/}https://releases.game.mcenahle.dev/{/a}
+检查更新：{a=https://game.mcenahle.dev/}https://game.mcenahle.dev/{/a}，或者 {a=https://releases.game.mcenahle.dev/}https://releases.game.mcenahle.dev/{/a}。
 
 本游戏相关源代码：{a=https://github.com/mcenahle/game/}https://github.com/mcenahle/game/{/a}，相关授权及许可证亦可参见此处。
 """)

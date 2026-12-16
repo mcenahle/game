@@ -62,6 +62,8 @@ jobs:
 
           GAME_DIR="${GAME_DIRS[0]}"
 
+          chmod +x "$GAME_DIR/lib/py3-linux-x86_64/McenahleGame"
+
           LAUNCHER="$(find "$GAME_DIR" \
             -maxdepth 1 -type f -name '*.sh' -print -quit)"
 

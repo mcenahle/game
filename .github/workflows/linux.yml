@@ -31,14 +31,67 @@ jobs:
             --destination "$GITHUB_WORKSPACE/build" \
             --package linux
 
+      - name: Fix Linux launcher
+        id: fix-linux-launcher
+        shell: bash
+        run: |
+          mapfile -t GAME_DIRS < <(
+            find "$GITHUB_WORKSPACE/build" \
+              -mindepth 1 -maxdepth 1 \
+              -type d -name '*-linux'
+          )
+
+          if [ "${#GAME_DIRS[@]}" -ne 1 ]; then
+            echo "Expected exactly one Linux build directory."
+            exit 1
+          fi
+
+          GAME_DIR="${GAME_DIRS[0]}"
+          GAME_NAME="$(basename "$GAME_DIR")"
+
+          LAUNCHER="$(find "$GAME_DIR" \
+            -maxdepth 1 -type f -name '*.sh' -print -quit)"
+
+          if [ -z "$LAUNCHER" ]; then
+            echo "Linux launcher not found."
+            exit 1
+          fi
+
+          ARCHIVE="$GITHUB_WORKSPACE/build/${GAME_NAME}.tar.bz2"
+
+          python3 - "$LAUNCHER" <<'PY'
+          import sys
+          from pathlib import Path
+
+          launcher = Path(sys.argv[1])
+          content = launcher.read_text()
+
+          marker = 'ROOT=$(cd "$ROOT"; pwd)'
+          fix = 'export PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}"'
+
+          if marker not in content:
+              raise RuntimeError("Launcher ROOT declaration not found.")
+
+          if fix not in content:
+              content = content.replace(marker, marker + "\n" + fix, 1)
+              launcher.write_text(content)
+
+          print("Linux launcher fixed successfully.")
+          PY
+
+          tar -cjf "$ARCHIVE" \
+            -C "$GITHUB_WORKSPACE/build" "$GAME_NAME"
+
+           echo "archive=$ARCHIVE" >> "$GITHUB_OUTPUT"
+
       - name: Upload Linux build
         uses: actions/upload-artifact@v7
         with:
           name: McenahleGame-Linux
-          path: build/McenahleGame-0.1.1-linux.tar.bz2
+          path: ${{ steps.fix-linux-launcher.outputs.archive }}
 
       - name: Upload Release Asset
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v3
         with:
-          files: build/McenahleGame-0.1.1-linux.tar.bz2
+          files: ${{ steps.fix-linux-launcher.outputs.archive }}

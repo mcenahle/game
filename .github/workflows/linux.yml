@@ -35,19 +35,32 @@ jobs:
         id: fix-linux-launcher
         shell: bash
         run: |
-          mapfile -t GAME_DIRS < <(
+          mapfile -t ARCHIVES < <(
             find "$GITHUB_WORKSPACE/build" \
-              -mindepth 1 -maxdepth 1 \
-              -type d -name '*-linux'
+              -maxdepth 1 -type f -name '*.tar.bz2'
+          )
+
+          if [ "${#ARCHIVES[@]}" -ne 1 ]; then
+            echo "Expected exactly one Linux archive."
+            exit 1
+          fi
+
+          WORK_DIR="$(mktemp -d)"
+          trap 'rm -rf "$WORK_DIR"' EXIT
+
+          tar -xjf "${ARCHIVES[0]}" -C "$WORK_DIR"
+
+          mapfile -t GAME_DIRS < <(
+            find "$WORK_DIR" \
+              -mindepth 1 -maxdepth 1 -type d
           )
 
           if [ "${#GAME_DIRS[@]}" -ne 1 ]; then
-            echo "Expected exactly one Linux build directory."
+            echo "Expected exactly one game directory."
             exit 1
           fi
 
           GAME_DIR="${GAME_DIRS[0]}"
-          GAME_NAME="$(basename "$GAME_DIR")"
 
           LAUNCHER="$(find "$GAME_DIR" \
             -maxdepth 1 -type f -name '*.sh' -print -quit)"
@@ -56,8 +69,6 @@ jobs:
             echo "Linux launcher not found."
             exit 1
           fi
-
-          ARCHIVE="$GITHUB_WORKSPACE/build/${GAME_NAME}.tar.bz2"
 
           python3 - "$LAUNCHER" <<'PY'
           import sys
@@ -79,10 +90,14 @@ jobs:
           print("Linux launcher fixed successfully.")
           PY
 
-          tar -cjf "$ARCHIVE" \
-            -C "$GITHUB_WORKSPACE/build" "$GAME_NAME"
+          VERSION="${GITHUB_REF_NAME#v}"
+          GAME_NAME="$(basename "$GAME_DIR")"
+          ARCHIVE="$GITHUB_WORKSPACE/build/McenahleGame-${VERSION}-linux.tar.bz2"
 
-           echo "archive=$ARCHIVE" >> "$GITHUB_OUTPUT"
+          tar -cjf "$ARCHIVE" \
+            -C "$WORK_DIR" "$GAME_NAME"
+
+          echo "archive=$ARCHIVE" >> "$GITHUB_OUTPUT"
 
       - name: Upload Linux build
         uses: actions/upload-artifact@v7
